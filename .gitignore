@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+
+# Telegram session files = live auth tokens for every account. Never commit.
+*.session
+*.session-journal
+
+# Real credentials / phone numbers - copy config.example.py -> config.py instead.
+config.py
+
+# Per-account anti-fraud fingerprints - not secret, just noise, regenerated locally.
+fingerprint_*.txt
+
+# Local run log
+daily_claim.log

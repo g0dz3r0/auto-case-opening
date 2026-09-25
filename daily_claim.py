@@ -1,0 +1,139 @@
+import asyncio
+import logging
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+from telethon.sync import TelegramClient
+
+import config
+import epic_gift
+from apps import APPS
+from common import claim_daily_case, get_fingerprint, get_init_data, run_pending_tasks
+
+BASE_DIR = Path(__file__).parent
+LOG_PATH = BASE_DIR / "daily_claim.log"
+
+logging.basicConfig(
+    filename=LOG_PATH,
+    encoding="utf-8",
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+)
+log = logging.getLogger("case_bots")
+
+# HARD RULE (see common.py / epic_gift.py): prizes are only ever collected,
+# never sold or exchanged. Nothing in this file should call a sell endpoint.
+
+APP_EMOJI = {
+    "Gorilla Case": "\U0001F98D",  # monkey
+    "Frog Case": "\U0001F438",  # frog
+    "Epic Gift": "\U0001F381",  # wrapped gift
+}
+
+
+def run_app(client: TelegramClient, app: dict, wins: list[tuple[str, str]], fingerprint: str) -> None:
+    log.info("=== %s ===", app["name"])
+    init_data = get_init_data(client, app["bot_username"])
+
+    try:
+        prize = claim_daily_case(app["api_base"], init_data, fingerprint, log)
+        if prize:
+            wins.append((app["name"], prize))
+    except Exception:
+        log.exception("%s: failed to claim daily case", app["name"])
+
+    try:
+        run_pending_tasks(client, app["bot_username"], app["api_base"], init_data,
+                           getattr(config, "SHARE_TARGET", None), log)
+    except Exception:
+        log.exception("%s: failed to run tasks", app["name"])
+
+
+def run_epic_gift(client: TelegramClient, wins: list[tuple[str, str]]) -> None:
+    log.info("=== Epic Gift ===")
+    share_target = getattr(config, "SHARE_TARGET", None)
+    try:
+        init_data = get_init_data(client, epic_gift.BOT_USERNAME)
+    except Exception:
+        log.exception("Epic Gift: failed to get init data")
+        return
+
+    try:
+        prize = epic_gift.claim_daily_giftbox(init_data, log)
+        if prize:
+            wins.append(("Epic Gift", prize))
+    except Exception:
+        log.exception("Epic Gift: failed to claim daily giftbox")
+
+    try:
+        epic_gift.run_tasks(client, init_data, share_target, log)
+    except Exception:
+        log.exception("Epic Gift: failed to run tasks")
+
+
+def run_account(account: dict) -> list[tuple[str, str, str]]:
+    """Returns a list of (account_label, app_name, prize_description)."""
+    # telethon.sync needs a per-thread asyncio event loop; worker threads
+    # spawned by ThreadPoolExecutor don't have one by default.
+    asyncio.set_event_loop(asyncio.new_event_loop())
+
+    wins: list[tuple[str, str]] = []
+    session_path = str(BASE_DIR / account["session"])
+    with TelegramClient(session_path, config.API_ID, config.API_HASH) as client:
+        client.start(phone=account["phone"])
+        label = account.get("label") or (client.get_me().first_name or account["phone"])
+        fingerprint = get_fingerprint(account["session"])
+        for app in APPS:
+            run_app(client, app, wins, fingerprint)
+        if not account.get("skip_epic_gift"):
+            run_epic_gift(client, wins)
+    return [(label, app_name, prize) for app_name, prize in wins]
+
+
+def build_summary_text(all_wins: list[tuple[str, str, str]]) -> str:
+    lines = [f"\U0001F3C6 Улов за {time.strftime('%d.%m.%Y')}:"]
+    for label, app_name, prize in all_wins:
+        emoji = APP_EMOJI.get(app_name, "\u2728")
+        lines.append(f"{emoji} {label} выбил в {app_name}: {prize}")
+    return "\n".join(lines)
+
+
+def post_rewards_summary(all_wins: list[tuple[str, str, str]]) -> None:
+    if not all_wins:
+        log.info("Nothing won this run, skipping rewards channel post")
+        return
+
+    text = build_summary_text(all_wins)
+
+    reporter = config.ACCOUNTS[0]
+    session_path = str(BASE_DIR / reporter["session"])
+    with TelegramClient(session_path, config.API_ID, config.API_HASH) as client:
+        client.start(phone=reporter["phone"])
+        client.send_message(config.REWARDS_CHANNEL, text)
+    log.info("Posted rewards summary to %s:\n%s", config.REWARDS_CHANNEL, text)
+
+
+def main():
+    # Each account is a fully independent Telegram session/connection, so
+    # they run concurrently instead of one after another - this is the
+    # biggest single speedup (was ~2 min/account run sequentially).
+    all_wins: list[tuple[str, str, str]] = []
+    with ThreadPoolExecutor(max_workers=len(config.ACCOUNTS)) as executor:
+        future_to_account = {executor.submit(run_account, account): account for account in config.ACCOUNTS}
+        for future in as_completed(future_to_account):
+            account = future_to_account[future]
+            label = account.get("label", account["phone"])
+            try:
+                all_wins.extend(future.result())
+            except Exception:
+                log.exception("Account %s failed entirely", label)
+
+    try:
+        post_rewards_summary(all_wins)
+    except Exception:
+        log.exception("Failed to post rewards summary")
+
+
+if __name__ == "__main__":
+    main()
