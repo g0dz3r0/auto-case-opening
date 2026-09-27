@@ -16,9 +16,10 @@ BOT_USERNAME = "epic_gift_bot"
 TASK_MIN_WAIT_SECONDS = 8
 
 # If the daily box's cooldown has less than this left when we check, wait it
-# out instead of giving up for the day (a fixed daily schedule can otherwise
-# keep landing a few seconds before the exact 24h mark, forever).
-COOLDOWN_WAIT_THRESHOLD_SECONDS = 120
+# out instead of giving up for the day. Generous because the exact unlock
+# moment drifts a bit each time the box is claimed, and the scheduled run
+# time doesn't move with it.
+COOLDOWN_WAIT_THRESHOLD_SECONDS = 900
 
 
 def call_api(init_data: str, method: str, path: str, payload: dict | None = None) -> dict:

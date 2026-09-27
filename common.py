@@ -20,8 +20,10 @@ from telethon.tl.functions.messages import ImportChatInviteRequest
 TASK_MIN_WAIT_SECONDS = 8
 
 # If the daily case's cooldown has less than this left when we check, wait it
-# out instead of giving up for the day (see claim_daily_case).
-COOLDOWN_WAIT_THRESHOLD_SECONDS = 120
+# out instead of giving up for the day (see claim_daily_case). Generous
+# because the exact unlock moment drifts a bit each time the case is claimed
+# (network/API latency), and the scheduled run time doesn't move with it.
+COOLDOWN_WAIT_THRESHOLD_SECONDS = 900
 
 _FINGERPRINT_DIR = Path(__file__).parent
 
