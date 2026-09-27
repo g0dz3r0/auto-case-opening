@@ -1,4 +1,5 @@
 import time
+from datetime import datetime, timezone
 
 import requests
 from telethon.tl.functions.channels import JoinChannelRequest
@@ -13,6 +14,11 @@ API_BASE = "https://api.epicgift.app"
 BOT_USERNAME = "epic_gift_bot"
 
 TASK_MIN_WAIT_SECONDS = 8
+
+# If the daily box's cooldown has less than this left when we check, wait it
+# out instead of giving up for the day (a fixed daily schedule can otherwise
+# keep landing a few seconds before the exact 24h mark, forever).
+COOLDOWN_WAIT_THRESHOLD_SECONDS = 120
 
 
 def call_api(init_data: str, method: str, path: str, payload: dict | None = None) -> dict:
@@ -39,8 +45,17 @@ def claim_daily_giftbox(init_data: str, log) -> str | None:
 
     avail = call_api(init_data, "GET", f"/giftbox/{daily['id']}/daily-availability")
     if not avail.get("available"):
-        log.info("Epic Gift: daily box not available yet (next at %s)", avail.get("nextAvailableAt"))
-        return None
+        next_at = avail.get("nextAvailableAt")
+        remaining = None
+        if next_at:
+            next_dt = datetime.fromisoformat(next_at.replace("Z", "+00:00"))
+            remaining = (next_dt - datetime.now(timezone.utc)).total_seconds()
+        if remaining is not None and remaining <= COOLDOWN_WAIT_THRESHOLD_SECONDS:
+            log.info("Epic Gift: daily box on cooldown for %ds, waiting it out", remaining)
+            time.sleep(max(remaining, 0) + 1)
+        else:
+            log.info("Epic Gift: daily box not available yet (next at %s)", next_at)
+            return None
 
     result = call_api(init_data, "POST", f"/giftbox/{daily['id']}/unbox-daily")
     log.info("Epic Gift: daily box opened, result: %s", result)

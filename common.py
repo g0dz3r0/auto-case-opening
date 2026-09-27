@@ -19,6 +19,10 @@ from telethon.tl.functions.messages import ImportChatInviteRequest
 # largest observed threshold (6s) avoids ERROR_TASK_NOT_COMPLETED.
 TASK_MIN_WAIT_SECONDS = 8
 
+# If the daily case's cooldown has less than this left when we check, wait it
+# out instead of giving up for the day (see claim_daily_case).
+COOLDOWN_WAIT_THRESHOLD_SECONDS = 120
+
 _FINGERPRINT_DIR = Path(__file__).parent
 
 
@@ -120,8 +124,17 @@ def claim_daily_case(api_base: str, init_data: str, fingerprint: str, log) -> st
     now = int(time.time())
     block_to = daily_case.get("blockTo")
     if block_to and block_to > now:
-        log.info("Daily case on cooldown for another %.1fh", (block_to - now) / 3600)
-        return None
+        remaining = block_to - now
+        if remaining <= COOLDOWN_WAIT_THRESHOLD_SECONDS:
+            # The scheduled run landed a few seconds before the exact 24h
+            # mark (yesterday's claim time drifts slightly run to run) -
+            # wait it out instead of skipping the whole day, which would
+            # otherwise keep missing by the same margin forever.
+            log.info("Daily case on cooldown for %ds, waiting it out", remaining)
+            time.sleep(remaining + 1)
+        else:
+            log.info("Daily case on cooldown for another %.1fh", remaining / 3600)
+            return None
 
     result = call_api(api_base, init_data, "/games/roulette/spin", {
         "caseUid": daily_case["uid"],
