@@ -13,3 +13,7 @@ fingerprint_*.txt
 
 # Local run log
 daily_claim.log
+
+# QR login artifacts (contain a live login token)
+qr.png
+qr.html

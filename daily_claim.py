@@ -72,6 +72,16 @@ def run_epic_gift(client: TelegramClient, wins: list[tuple[str, str]]) -> None:
         log.exception("Epic Gift: failed to run tasks")
 
 
+def require_authorized(client: TelegramClient, account: dict) -> None:
+    # client.start() would prompt for a login code on stdin for an account
+    # that isn't logged in yet - in a scheduled run nobody can answer, so the
+    # whole run hangs forever. Fail that one account fast instead.
+    if not client.is_user_authorized():
+        raise RuntimeError(
+            f"{account['phone']} is not logged in (no valid session) - run login_account.py/login_qr.py for it"
+        )
+
+
 def run_account(account: dict) -> list[tuple[str, str, str]]:
     """Returns a list of (account_label, app_name, prize_description)."""
     # telethon.sync needs a per-thread asyncio event loop; worker threads
@@ -81,7 +91,7 @@ def run_account(account: dict) -> list[tuple[str, str, str]]:
     wins: list[tuple[str, str]] = []
     session_path = str(BASE_DIR / account["session"])
     with TelegramClient(session_path, config.API_ID, config.API_HASH) as client:
-        client.start(phone=account["phone"])
+        require_authorized(client, account)
         label = account.get("label") or (client.get_me().first_name or account["phone"])
         fingerprint = get_fingerprint(account["session"])
         for app in APPS:
@@ -109,7 +119,7 @@ def post_rewards_summary(all_wins: list[tuple[str, str, str]]) -> None:
     reporter = config.ACCOUNTS[0]
     session_path = str(BASE_DIR / reporter["session"])
     with TelegramClient(session_path, config.API_ID, config.API_HASH) as client:
-        client.start(phone=reporter["phone"])
+        require_authorized(client, reporter)
         client.send_message(config.REWARDS_CHANNEL, text)
     log.info("Posted rewards summary to %s:\n%s", config.REWARDS_CHANNEL, text)
 
