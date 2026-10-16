@@ -8,6 +8,7 @@ from telethon.sync import TelegramClient
 
 import config
 import epic_gift
+import rolls
 from apps import APPS
 from common import claim_daily_case, get_fingerprint, get_init_data, run_pending_tasks
 
@@ -29,6 +30,7 @@ APP_EMOJI = {
     "Gorilla Case": "\U0001F98D",  # monkey
     "Frog Case": "\U0001F438",  # frog
     "Epic Gift": "\U0001F381",  # wrapped gift
+    "Rolls": "\U0001F3B2",  # game die
 }
 
 
@@ -48,6 +50,17 @@ def run_app(client: TelegramClient, app: dict, wins: list[tuple[str, str]], fing
                            getattr(config, "SHARE_TARGET", None), log)
     except Exception:
         log.exception("%s: failed to run tasks", app["name"])
+
+
+def run_rolls(client: TelegramClient, wins: list[tuple[str, str]]) -> None:
+    log.info("=== Rolls ===")
+    try:
+        init_data = get_init_data(client, rolls.BOT_USERNAME)
+        prize = rolls.claim_free_case(client, init_data, log)
+        if prize:
+            wins.append(("Rolls", prize))
+    except Exception:
+        log.exception("Rolls: failed to claim free case")
 
 
 def run_epic_gift(client: TelegramClient, wins: list[tuple[str, str]]) -> None:
@@ -98,6 +111,7 @@ def run_account(account: dict) -> list[tuple[str, str, str]]:
             run_app(client, app, wins, fingerprint)
         if not account.get("skip_epic_gift"):
             run_epic_gift(client, wins)
+        run_rolls(client, wins)
     return [(label, app_name, prize) for app_name, prize in wins]
 
 
