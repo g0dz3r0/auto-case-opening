@@ -43,12 +43,13 @@ def get_fingerprint(account_key: str) -> str:
     return fingerprint
 
 
-def get_init_data(client, bot_username: str) -> str:
+def get_init_data(client, bot_username: str, start_param: str | None = None) -> str:
     bot = client.get_entity(bot_username)
     result = client(functions.messages.RequestMainWebViewRequest(
         peer=bot,
         bot=bot,
         platform="android",
+        start_param=start_param or None,
     ))
     fragment = urlparse(result.url).fragment
     # Extract the raw tgWebAppData value by hand and percent-decode it exactly

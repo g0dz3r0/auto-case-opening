@@ -10,6 +10,8 @@ what was won to a Telegram channel of your choice.
 | Frog Case | `@FrogCaseBot` | same backend template as Gorilla Case |
 | Epic Gift | `@epic_gift_bot` | different backend; see limitations |
 | Rolls | `@rollsgame_bot` | free daily case |
+| Lucky Gift | `@luckygift_app` | free 24h case (needs channel join) + daily task rewards |
+| BattleBalls | `@Battleballsbot` | free daily case over socket.io (needs channel + chat join) |
 
 ## How it works
 
@@ -44,6 +46,7 @@ Edit `config.py`:
 | `API_ID`, `API_HASH` | from my.telegram.org (one pair can be reused for all accounts) |
 | `ACCOUNTS` | list of `{"session": "name", "phone": "+123..."}`; add `"skip_epic_gift": True` to skip Epic Gift for that account |
 | `SHARE_TARGET` | chat the "share this" tasks are sent to (`"me"` = Saved Messages, or a username / chat id) |
+| `BATTLEBALLS_REF`, `LUCKYGIFT_REF` | optional referral payloads (part after `?start=` / `?startapp=` of your invite link); only applied the first time an account opens the app |
 | `REWARDS_CHANNEL` | channel username where the win summary is posted. The **first** account in `ACCOUNTS` posts it, so it must be able to post there |
 
 ### First login (once per account)

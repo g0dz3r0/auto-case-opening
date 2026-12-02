@@ -24,3 +24,9 @@ SHARE_TARGET = "me"
 # The FIRST account in ACCOUNTS is the one that actually sends the message,
 # so it must be a member/admin able to post there.
 REWARDS_CHANNEL = "your_channel_username"
+
+# Optional referral payloads - the part after ?start= / ?startapp= in your own
+# invite links. Only used the first time an account opens the app. Leave empty
+# to skip.
+BATTLEBALLS_REF = ""   # t.me/Battleballsbot?start=<this>
+LUCKYGIFT_REF = ""     # t.me/luckygift_app?startapp=<this>

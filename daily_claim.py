@@ -7,7 +7,9 @@ from pathlib import Path
 from telethon.sync import TelegramClient
 
 import config
+import battleballs
 import epic_gift
+import luckygift
 import rolls
 from apps import APPS
 from common import claim_daily_case, get_fingerprint, get_init_data, run_pending_tasks
@@ -31,6 +33,8 @@ APP_EMOJI = {
     "Frog Case": "\U0001F438",  # frog
     "Epic Gift": "\U0001F381",  # wrapped gift
     "Rolls": "\U0001F3B2",  # game die
+    "Lucky Gift": "\U0001F340",  # four leaf clover
+    "BattleBalls": "\u26BD",  # ball
 }
 
 
@@ -61,6 +65,28 @@ def run_rolls(client: TelegramClient, wins: list[tuple[str, str]]) -> None:
             wins.append(("Rolls", prize))
     except Exception:
         log.exception("Rolls: failed to claim free case")
+
+
+def run_luckygift(client: TelegramClient, wins: list[tuple[str, str]]) -> None:
+    log.info("=== Lucky Gift ===")
+    try:
+        ref = getattr(config, "LUCKYGIFT_REF", None)
+        init_data = get_init_data(client, luckygift.BOT_USERNAME, start_param=ref)
+        prize = luckygift.claim_daily_case(client, init_data, log)
+        if prize:
+            wins.append(("Lucky Gift", prize))
+    except Exception:
+        log.exception("Lucky Gift: failed to claim daily case")
+
+
+def run_battleballs(client: TelegramClient, wins: list[tuple[str, str]]) -> None:
+    log.info("=== BattleBalls ===")
+    try:
+        prize = battleballs.claim_free_case(client, log, getattr(config, "BATTLEBALLS_REF", None))
+        if prize:
+            wins.append(("BattleBalls", prize))
+    except Exception:
+        log.exception("BattleBalls: failed to claim free case")
 
 
 def run_epic_gift(client: TelegramClient, wins: list[tuple[str, str]]) -> None:
@@ -112,6 +138,8 @@ def run_account(account: dict) -> list[tuple[str, str, str]]:
         if not account.get("skip_epic_gift"):
             run_epic_gift(client, wins)
         run_rolls(client, wins)
+        run_luckygift(client, wins)
+        run_battleballs(client, wins)
     return [(label, app_name, prize) for app_name, prize in wins]
 
 

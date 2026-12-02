@@ -1,2 +1,4 @@
 telethon>=1.36
 requests>=2.31
+python-socketio[client]>=5.11
+websocket-client>=1.7
