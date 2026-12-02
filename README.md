@@ -108,3 +108,7 @@ Apps with a different backend need their own module (see `epic_gift.py`, `rolls.
 ## Disclaimer
 
 For educational purposes. Not affiliated with Telegram or any of the listed apps.
+
+## License
+
+[MIT](LICENSE)
